@@ -64,7 +64,7 @@ th{color:var(--mute);font-weight:600}
 <div class="top">
   <div>
     <h1>วิเคราะห์จุดเข้าทอง (XAUUSD)</h1>
-    <div class="mute">เวอร์ชัน 3 · เทียบ 5 ทฤษฎี + สถิติชนะย้อนหลัง · อัปเดตเองทุก 15 วินาที · <span id="upd">กำลังโหลด…</span></div>
+    <div class="mute">เวอร์ชัน 4 · เทียบ 5 ทฤษฎี + สถิติชนะย้อนหลัง · อัปเดตเองทุก 15 วินาที · <span id="upd">กำลังโหลด…</span></div>
   </div>
   <div style="text-align:right">
     <div class="price" id="px">—</div>
@@ -117,6 +117,10 @@ th{color:var(--mute);font-weight:600}
     <div class="lv" id="lv"></div>
   </div>
 </div>
+
+<h2>ประวัติสัญญาณ (ย้อนดูและกดบันทึกได้)</h2>
+<div class="mute">ทุกครั้งที่เว็บให้จุดเข้า จะเก็บไว้ที่นี่ แม้กล่องสรุปจะเปลี่ยนเป็น "รอ" แล้ว ก็ยังกด "ฉันเข้าไม้นี้" จากรายการนี้ได้</div>
+<div class="scroll"><table id="plans"></table></div>
 
 <h2>กราฟ (เส้นเหลือง EMA20, ฟ้า EMA50, เขียว = แนวรับ, แดง = แนวต้าน)</h2>
 <div id="chart"></div>
@@ -346,7 +350,8 @@ const A = (() => {
         (R.trend && R.trend !== R.dir ? `<div class="warn">สวนเทรนด์หลักของกรอบนี้ ระวังเป็นพิเศษ</div>` : '') +
         `<div class="ctl"><button id="took">✅ ฉันเข้าไม้นี้แล้ว (บันทึกสถิติ)</button></div>`;
       $('took').onclick = () => { takeTrade(R); $('took').textContent = 'บันทึกแล้ว ✓'; $('took').disabled = true; };
-    } else { $('vOrder').innerHTML = ''; $('vWarn').innerHTML = ''; }
+    } else { $('vOrder').innerHTML = ''; const lp = PLANS[PLANS.length - 1];
+      $('vWarn').innerHTML = lp ? `<div class="mute" style="margin-top:8px">สัญญาณล่าสุด: <b class="${lp.dir > 0 ? 'buy' : 'sell'}">${lp.dir > 0 ? 'Buy' : 'Sell'}${lp.limit ? ' Limit' : ''} ${P(lp.e)}</b> เมื่อ ${hm(lp.ts)} (ดูในประวัติสัญญาณด้านล่าง)</div>` : ''; }
     $('mkt').innerHTML = `<span>เทรนด์</span><b class="${R.trend > 0 ? 'buy' : R.trend < 0 ? 'sell' : 'wait'}">${R.trend > 0 ? 'ขาขึ้น' : R.trend < 0 ? 'ขาลง' : 'ไซด์เวย์'}</b>
       <span>RSI(14)</span><b>${R.rsi.toFixed(0)} ${R.rsi > 70 ? '(ซื้อมากเกิน)' : R.rsi < 30 ? '(ขายมากเกิน)' : ''}</b>
       <span>ความผันผวน (ATR)</span><b>${f2(R.atr)}$ / แท่ง</b>
@@ -363,7 +368,7 @@ const A = (() => {
         <div class="mute">${r.bt.n < 8 ? 'ไม้น้อยเกินไป ยังเชื่อไม่ได้' : good ? 'ผลย้อนหลังผ่านเกณฑ์' : 'ผลย้อนหลังไม่คุ้ม ไม่นำมานับ'}</div></div>`;
     }).join('');
     draw(R);
-    lastR = R; record(R); resolve(); showStats();
+    lastR = R; record(R); savePlan(R); resolve(); showStats(); showPlans();
   }
 
   /* ----- saved statistics ----- */
@@ -383,11 +388,35 @@ const A = (() => {
     if (R.dir) add('all', 'สรุปรวม', R.dir);
     save();
   }
+  let PLANS = [];
+  try { PLANS = JSON.parse(localStorage.getItem('gold_plans') || '[]'); } catch (e) { PLANS = []; }
+  const hm = ts => new Date(ts).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  function savePlan(R) {
+    if (!R.lv || !known()) return;
+    const last = PLANS[PLANS.length - 1];
+    if (last && last.dir === R.dir && last.tf === tf && last.limit === R.lv.limit && Math.abs(last.e - R.lv.entry) < Math.max(R.atr, 1) && Date.now() - last.ts < 3600e3) return;
+    PLANS.push({ k: 'p' + Date.now(), ts: Date.now(), tf, dir: R.dir, limit: R.lv.limit, e: R.lv.entry, sl: R.lv.sl, tp: R.lv.tp, risk: R.lv.risk, reward: R.lv.reward });
+    PLANS = PLANS.slice(-50); try { localStorage.setItem('gold_plans', JSON.stringify(PLANS)); } catch (e) {}
+  }
+  function showPlans() {
+    const rows = PLANS.slice(-20).reverse();
+    $('plans').innerHTML = '<tr><th>เวลา</th><th>TF</th><th>คำสั่ง</th><th>เข้า</th><th>SL</th><th>TP</th><th>เสี่ยง/ได้</th><th></th></tr>' +
+      (rows.length ? rows.map(x => { const taken = LOG.some(y => y.plan === x.k);
+        return `<tr><td>${hm(x.ts)}</td><td>${TFN[x.tf] || ''}</td><td class="${x.dir > 0 ? 'buy' : 'sell'}">${x.dir > 0 ? 'Buy' : 'Sell'}${x.limit ? ' Limit' : ''}</td>
+        <td>${P(x.e)}</td><td>${P(x.sl)}</td><td>${P(x.tp)}</td><td>−${f2(x.risk + 0.3)} / +${f2(x.reward - 0.3)}$</td>
+        <td>${taken ? '<span class="buy">บันทึกแล้ว ✓</span>' : `<button class="sm" data-plan="${x.k}">✅ ฉันเข้าไม้นี้</button>`}</td></tr>`; }).join('')
+        : '<tr><td colspan="8" class="mute">ยังไม่มีสัญญาณ เปิดเว็บทิ้งไว้แล้วจะเก็บให้เอง</td></tr>');
+  }
+  $('plans').onclick = e => { const b = e.target.closest('[data-plan]'); if (!b || !bars.length) return;
+    const x = PLANS.find(y => y.k === b.dataset.plan); if (!x || LOG.some(y => y.plan === x.k)) return;
+    const cur = bars[bars.length - 1];
+    LOG.push({ k: Date.now() + '' + Math.random(), plan: x.k, strat: 'mine', name: 'ไม้ของฉัน', tf: x.tf, bt: Math.floor(x.ts / 1000), from: Math.floor(x.ts / 1000), dir: x.dir, e: x.e, sl: x.sl, tp: x.tp, st: 'open' });
+    save(); resolve(); showStats(); showPlans(); };
   function takeTrade(R) {
     const cur = bars[bars.length - 1];
     if (LOG.some(x => x.strat === 'mine' && x.st === 'open' && x.bt === cur.t)) return;
-    LOG.push({ k: Date.now() + '' + Math.random(), strat: 'mine', name: 'ไม้ของฉัน', tf, bt: cur.t, from: cur.t + TFS[tf], dir: R.dir, e: R.lv.entry, sl: R.lv.sl, tp: R.lv.tp, st: 'open' });
-    save(); showStats();
+    LOG.push({ k: Date.now() + '' + Math.random(), plan: (PLANS[PLANS.length - 1] || {}).k, strat: 'mine', name: 'ไม้ของฉัน', tf, bt: cur.t, from: cur.t + TFS[tf], dir: R.dir, e: R.lv.entry, sl: R.lv.sl, tp: R.lv.tp, st: 'open' });
+    save(); showStats(); showPlans();
   }
   function resolve() {
     const now = Date.now() / 1000, p = bars[bars.length - 1].c;
