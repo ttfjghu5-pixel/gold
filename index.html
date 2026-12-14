@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>วิเคราะห์จุดเข้าทอง XAUUSD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e1116;--card:#171b22;--line:#262c36;--ink:#e9edf2;--mute:#8b95a5;--buy:#21c07a;--sell:#ef4f5a;--wait:#c9a227;--gold:#e8b931}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif}
+main{max-width:1680px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#side{position:sticky;top:0;z-index:5;background:var(--bg);padding-bottom:6px}
+#tv{height:42vh;min-height:280px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+@media(min-width:1100px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}#side{top:12px;padding:0}#tv{height:calc(100vh - 60px)}footer{grid-column:1/-1}}
+#msgs{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;margin-top:6px}
+.m{padding:8px 12px;border-radius:12px;font-size:15px}.m.me{align-self:flex-end;background:#2a2410;border:1px solid #5b4a12}.m.ai{background:#10141a;border:1px solid var(--line)}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.1;margin:4px 0 4px}
+h2{font-size:20px;margin:28px 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+.price{font-size:clamp(34px,6vw,52px);font-weight:700;color:var(--gold);line-height:1}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:6px 14px}
+button.on{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+input{width:120px}
+#chart{height:380px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.verdict{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:760px){.verdict{grid-template-columns:minmax(0,1fr)}}
+.big{border-radius:14px;padding:18px;background:var(--card);border:1px solid var(--line)}
+.sig{font-size:34px;font-weight:700;line-height:1.1}
+.buy{color:var(--buy)}.sell{color:var(--sell)}.wait{color:var(--wait)}
+.order{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin-top:10px;font-size:18px}
+.order b{font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 2px;font-size:17px}
+.card .s{font-size:22px;font-weight:700;margin:6px 0}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--buy)}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.lv{display:flex;flex-wrap:wrap;gap:8px}
+.lv span{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:14px}
+.warn{background:#3a2a0b;border:1px solid #6b4e10;border-radius:10px;padding:10px 14px;margin-top:10px;font-size:14px}
+footer{margin:30px 0 10px;font-size:13px;color:var(--mute)}
+#err{color:var(--sell);font-size:14px}
+#ans p{margin:6px 0}#ans ol{margin:6px 0;padding-left:22px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+th{color:var(--mute);font-weight:600}
+.sm{min-height:34px;padding:2px 10px;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<aside id="side">
+  <div id="tv"></div>
+  <div class="mute" style="margin-top:4px">กราฟ XAUUSD สดจาก TradingView (OANDA) ขยับตลอด</div>
+</aside>
+<section id="content">
+<div class="top">
+  <div>
+    <h1>วิเคราะห์จุดเข้าทอง (XAUUSD)</h1>
+    <div class="mute">เทียบ 5 ทฤษฎี + สถิติชนะย้อนหลัง · อัปเดตเองทุก 15 วินาที · <span id="upd">กำลังโหลด…</span></div>
+  </div>
+  <div style="text-align:right">
+    <div class="price" id="px">—</div>
+    <div class="mute" id="pxnote">ราคาทอง (PAXG ใกล้เคียง spot)</div>
+  </div>
+</div>
+
+<div class="ctl">
+  <span class="mute">กรอบเวลา</span>
+  <button data-tf="5m" class="on">M5</button>
+  <button data-tf="15m">M15</button>
+  <button data-tf="1h">H1</button>
+  <span class="mute" style="margin-left:8px">TP:SL</span>
+  <select id="rr"><option value="1">1 : 1</option><option value="1.5" selected>1.5 : 1</option><option value="2">2 : 1</option></select>
+  <span class="mute" style="margin-left:8px">ราคาใน MT5 ตอนนี้</span>
+  <input id="mt5" type="number" step="0.01" inputmode="decimal" placeholder="เช่น 2650.50">
+</div>
+<div class="mute" id="offnote">ใส่ราคาใน MT5 เพื่อให้เว็บปรับทุกจุดเข้า/SL/TP ให้ตรงกับโบรกของคุณ (ไม่ใส่ก็ได้)</div>
+<div id="err"></div>
+
+<div class="big" style="margin-top:12px">
+  <div class="mute">ถามผู้ช่วยในเว็บ (ตอบจากราคาสดตอนนี้)</div>
+  <div id="msgs"></div>
+  <div class="ctl" style="margin:8px 0 6px">
+    <button class="ask" data-q="เข้าจุดไหนดี">🎯 เข้าจุดไหนดี</button>
+    <button class="ask" data-q="วิเคราะห์กราฟ">📈 วิเคราะห์กราฟ</button>
+    <button class="ask" data-q="วิเคราะห์อีกที">🔄 วิเคราะห์อีกที</button>
+    <button class="ask" data-q="ไม้ที่ถืออยู่ควรปิดไหม">✋ ควรปิดไม้ไหม</button>
+  </div>
+  <form id="askf" class="ctl" style="margin:0;flex-wrap:nowrap">
+    <input id="askq" style="flex:1;width:auto" placeholder="พิมพ์ถาม เช่น เข้าจุดไหนดี" aria-label="คำถาม">
+    <button class="on" type="submit">ถาม</button>
+  </form>
+  <div class="ctl" style="margin-bottom:0"><button id="copy">📋 คัดลอกข้อมูลไปถาม Claude</button>
+    <a href="https://claude.ai/artifact/EDNhGv1cMGRntqk1tBY9eQ" target="_blank" rel="noopener" style="color:var(--gold)">เปิดหน้าแชทถาม Claude (วิเคราะห์จากรูปกราฟได้)</a></div>
+</div>
+
+<div class="verdict">
+  <div class="big">
+    <div class="mute">สรุปรวมทุกทฤษฎี</div>
+    <div class="sig" id="vSig">—</div>
+    <div id="vWhy" class="mute"></div>
+    <div class="order" id="vOrder"></div>
+    <div id="vWarn"></div>
+  </div>
+  <div class="big">
+    <div class="mute">ภาพรวมตลาด</div>
+    <div class="order" id="mkt"></div>
+    <div class="mute" style="margin-top:10px">แนวรับ / แนวต้านใกล้ราคา</div>
+    <div class="lv" id="lv"></div>
+  </div>
+</div>
+
+<h2>กราฟ (เส้นเหลือง EMA20, ฟ้า EMA50, เขียว = แนวรับ, แดง = แนวต้าน)</h2>
+<div id="chart"></div>
+
+<h2>เทียบแต่ละทฤษฎี</h2>
+<div class="mute">% ชนะ = ทดสอบย้อนหลังกับแท่งเทียนล่าสุด ~1000 แท่งของกรอบเวลานี้ (หักสเปรด 0.30$ แล้ว) ถ้าโดน TP และ SL ในแท่งเดียวกันนับเป็นแพ้</div>
+<div class="cards" id="cards" style="margin-top:10px"></div>
+
+<h2>สถิติที่บันทึกไว้ (% ชนะจริงหลังเปิดเว็บ)</h2>
+<div class="mute">เว็บจะบันทึกทุกสัญญาณใหม่ของแต่ละทฤษฎีเอง แล้วตามดูว่าถึง TP หรือ SL ก่อน (เก็บในเครื่องนี้ ปิดเว็บแล้วเปิดใหม่ข้อมูลยังอยู่) · ไม้ที่คุณกด "ฉันเข้าไม้นี้แล้ว" จะแยกเป็น "ไม้ของฉัน"</div>
+<div class="cards" id="stats" style="margin-top:10px"></div>
+<h3 style="margin:18px 0 6px">รายการล่าสุด</h3>
+<div class="scroll"><table id="log"></table></div>
+<div class="ctl"><button id="reset">ล้างสถิติทั้งหมด</button><span class="mute" id="resetNote"></span></div>
+
+</section>
+<footer>
+ข้อมูลราคาจาก Binance (PAXG/USDT ซึ่งอิงทองคำจริง) อาจต่างจาก MT5 ราว 0–15$ จึงควรใส่ราคา MT5 ด้านบน.
+% ชนะเป็นสถิติย้อนหลังเท่านั้น ไม่ได้รับประกันไม้ถัดไป ใช้ 0.01 lot: ราคาขยับ 1$ = กำไร/ขาดทุน 1$.
+พอร์ตเล็ก ควรหยุดเมื่อแพ้ 2 ไม้ติด หรือขาดทุนรวม 5$ ในวันนั้น
+</footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+/* ===== ANALYSIS (pure functions) ===== */
+const A = (() => {
+  const ema = (a, n) => { const k = 2 / (n + 1); let e = a[0]; return a.map(v => (e = v * k + e * (1 - k))); };
+  function rsi(a, n = 14) {
+    const out = new Array(a.length).fill(50); let g = 0, l = 0;
+    for (let i = 1; i < a.length; i++) {
+      const d = a[i] - a[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+      if (i <= n) { g += up / n; l += dn / n; } else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; }
+      if (i >= n) out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+    }
+    return out;
+  }
+  function atr(b, n = 14) {
+    const out = new Array(b.length).fill(0); let a = 0;
+    for (let i = 1; i < b.length; i++) {
+      const tr = Math.max(b[i].h - b[i].l, Math.abs(b[i].h - b[i - 1].c), Math.abs(b[i].l - b[i - 1].c));
+      a = i <= n ? a + tr / n : (a * (n - 1) + tr) / n; out[i] = a;
+    }
+    out[0] = out[1]; return out;
+  }
+  function macd(c) {
+    const f = ema(c, 12), s = ema(c, 26), m = c.map((_, i) => f[i] - s[i]);
+    return { m, sig: ema(m, 9) };
+  }
+  // swing points known at bar i only after w bars passed (no look-ahead)
+  function swingsUpTo(b, end, w = 3) {
+    const hi = [], lo = [];
+    for (let i = w; i <= end - w; i++) {
+      let H = true, L = true;
+      for (let j = i - w; j <= i + w; j++) { if (b[j].h > b[i].h) H = false; if (b[j].l < b[i].l) L = false; }
+      if (H) hi.push(b[i].h); if (L) lo.push(b[i].l);
+    }
+    return { hi, lo };
+  }
+  function prep(b) {
+    const c = b.map(x => x.c);
+    const ind = { c, e20: ema(c, 20), e50: ema(c, 50), e200: ema(c, 200), rsi: rsi(c), atr: atr(b), ...macd(c) };
+    // rolling swing levels (last 5 of each) computed incrementally
+    const w = 3, sh = new Array(b.length), sl = new Array(b.length); let H = [], L = [];
+    for (let i = 0; i < b.length; i++) {
+      const k = i - w;
+      if (k >= w) {
+        let isH = true, isL = true;
+        for (let j = k - w; j <= k + w; j++) { if (b[j].h > b[k].h) isH = false; if (b[j].l < b[k].l) isL = false; }
+        if (isH) H = [...H.slice(-4), b[k].h]; if (isL) L = [...L.slice(-4), b[k].l];
+      }
+      sh[i] = H; sl[i] = L;
+    }
+    ind.sh = sh; ind.sl = sl; return ind;
+  }
+  // each strategy: (b, ind, i) -> 1 buy, -1 sell, 0 none (uses closed bar i only)
+  const S = [
+    { id: 'ema', name: 'EMA เทรนด์ + ย่อ', desc: 'EMA20 > EMA50 (ขาขึ้น) แล้วราคาย่อลงแตะ EMA20 แล้วปิดกลับขึ้น = ซื้อ / กลับกัน = ขาย',
+      f: (b, d, i) => { if (i < 51) return 0;
+        if (d.e20[i] > d.e50[i] && b[i].l <= d.e20[i] && b[i].c > d.e20[i] && b[i].c > b[i].o) return 1;
+        if (d.e20[i] < d.e50[i] && b[i].h >= d.e20[i] && b[i].c < d.e20[i] && b[i].c < b[i].o) return -1; return 0; } },
+    { id: 'rsi', name: 'RSI กลับตัว', desc: 'RSI ตัดขึ้นจากต่ำกว่า 30 (ขายมากเกิน) = ซื้อ / ตัดลงจากเกิน 70 (ซื้อมากเกิน) = ขาย',
+      f: (b, d, i) => { if (i < 15) return 0;
+        if (d.rsi[i - 1] < 30 && d.rsi[i] >= 30) return 1; if (d.rsi[i - 1] > 70 && d.rsi[i] <= 70) return -1; return 0; } },
+    { id: 'brk', name: 'เบรกกรอบ 20 แท่ง', desc: 'ปิดเหนือจุดสูงสุด 20 แท่งก่อนหน้า = ซื้อตาม / ปิดต่ำกว่าจุดต่ำสุด = ขายตาม',
+      f: (b, d, i) => { if (i < 21) return 0; let H = -1e9, L = 1e9;
+        for (let j = i - 20; j < i; j++) { H = Math.max(H, b[j].h); L = Math.min(L, b[j].l); }
+        if (b[i].c > H && b[i - 1].c <= H) return 1; if (b[i].c < L && b[i - 1].c >= L) return -1; return 0; } },
+    { id: 'macd', name: 'MACD ตัดกัน + EMA50', desc: 'MACD ตัดเส้น Signal ขึ้น และราคาอยู่เหนือ EMA50 = ซื้อ / ตัดลงและอยู่ใต้ EMA50 = ขาย',
+      f: (b, d, i) => { if (i < 51) return 0; const p = d.m[i - 1] - d.sig[i - 1], n = d.m[i] - d.sig[i];
+        if (p <= 0 && n > 0 && b[i].c > d.e50[i]) return 1; if (p >= 0 && n < 0 && b[i].c < d.e50[i]) return -1; return 0; } },
+    { id: 'sr', name: 'เด้งแนวรับ / แนวต้าน', desc: 'ราคาลงมาแตะแนวรับเดิม (swing low) แล้วปิดเป็นแท่งเขียว = ซื้อ / ขึ้นไปแตะแนวต้านแล้วปิดแดง = ขาย',
+      f: (b, d, i) => { if (i < 20) return 0; const z = d.atr[i] * 0.3, x = b[i];
+        if (x.c > x.o && d.sl[i].some(s => x.l <= s + z && x.l >= s - z && x.c > s)) return 1;
+        if (x.c < x.o && d.sh[i].some(s => x.h >= s - z && x.h <= s + z && x.c < s)) return -1; return 0; } },
+  ];
+  const SLM = 1.2, SPREAD = 0.3, HOLD = 48;
+  function levels(dir, entry, atrv, rr) {
+    const r = Math.max(atrv * SLM, 1.5); // SL at least 1.5$
+    return { sl: entry - dir * r, tp: entry + dir * r * rr, risk: r, reward: r * rr };
+  }
+  function backtest(b, d, st, rr, last) {
+    let w = 0, l = 0, net = 0, open = -1;
+    for (let i = 60; i < last; i++) {
+      if (i <= open) continue;
+      const s = st.f(b, d, i); if (!s) continue;
+      const e = b[i].c, L = levels(s, e, d.atr[i], rr); let res = 0, j;
+      for (j = i + 1; j <= Math.min(last, i + HOLD); j++) {
+        const hitSL = s > 0 ? b[j].l <= L.sl : b[j].h >= L.sl;
+        const hitTP = s > 0 ? b[j].h >= L.tp : b[j].l <= L.tp;
+        if (hitSL) { res = -1; break; } if (hitTP) { res = 1; break; }
+      }
+      if (!res) { if (j > last) break; const pnl = (b[Math.min(j, last)].c - e) * s; res = pnl > 0 ? 1 : -1; net += pnl - SPREAD; res > 0 ? w++ : l++; open = j; continue; }
+      if (res > 0) { w++; net += L.reward - SPREAD; } else { l++; net -= L.risk + SPREAD; }
+      open = j;
+    }
+    const n = w + l; return { n, w, l, wr: n ? w / n : 0, net };
+  }
+  // "last signal within the last k closed bars" so the user doesn't miss it
+  function current(b, d, st, k = 3) {
+    const last = b.length - 2; // last CLOSED bar
+    for (let i = last; i > last - k; i--) { const s = st.f(b, d, i); if (s) return { s, ago: last - i }; }
+    return { s: 0 };
+  }
+  function run(b, rr) {
+    const d = prep(b), last = b.length - 2, price = b[b.length - 1].c, atrv = d.atr[last];
+    const res = S.map(st => { const bt = backtest(b, d, st, rr, last), cur = current(b, d, st);
+      return { ...st, bt, cur, lv: cur.s ? levels(cur.s, price, atrv, rr) : null }; });
+    // vote: only strategies with >=8 past trades, weighted by edge over breakeven
+    const be = 1 / (1 + rr); let score = 0, votes = [];
+    res.forEach(r => { if (!r.cur.s || r.bt.n < 8) return; const edge = r.bt.wr - be;
+      if (edge > 0) { score += r.cur.s * (0.5 + edge * 5); votes.push(r); } });
+    const trend = d.e20[last] > d.e50[last] && b[last].c > d.e20[last] ? 1 : d.e20[last] < d.e50[last] && b[last].c < d.e20[last] ? -1 : 0;
+    let dir = 0; if (Math.abs(score) >= 0.5) dir = Math.sign(score);
+    const conflict = votes.some(v => v.cur.s > 0) && votes.some(v => v.cur.s < 0);
+    if (conflict && Math.abs(score) < 1) dir = 0;
+    const sw = swingsUpTo(b, last);
+    const sup = [...new Set(sw.lo.filter(x => x < price).map(x => Math.round(x * 10) / 10))].sort((a, c) => c - a).slice(0, 3);
+    const resi = [...new Set(sw.hi.filter(x => x > price).map(x => Math.round(x * 10) / 10))].sort((a, c) => a - c).slice(0, 3);
+    return { d, res, dir, score, votes, conflict, trend, price, atr: atrv, rsi: d.rsi[last], sup, resi,
+      lv: dir ? levels(dir, price, atrv, rr) : null, be };
+  }
+  return { run, S, ema, levels };
+})();
+
+/* ===== UI ===== */
+{
+  const $ = id => document.getElementById(id);
+  const f2 = v => v.toFixed(2);
+  let tf = '5m', bars = [], chart, cs, l20, l50, plines = [];
+  let rr = 1.5, off = 0;
+  try { const m = localStorage.getItem('gold_mt5_off'); if (m) off = +m; rr = +(localStorage.getItem('gold_rr') || 1.5); $('rr').value = String(rr); } catch (e) {}
+  const HOSTS = ['https://api.binance.com', 'https://data-api.binance.vision'];
+  async function get(path) {
+    let last;
+    for (const h of HOSTS) { try { const r = await fetch(h + path); if (r.ok) return r.json(); last = r.status; } catch (e) { last = e.message; } }
+    throw new Error('ดึงราคาไม่ได้ (' + last + ')');
+  }
+  async function load() {
+    const k = await get(`/api/v3/klines?symbol=PAXGUSDT&interval=${tf}&limit=1000`);
+    bars = k.map(x => ({ t: x[0] / 1000, o: +x[1], h: +x[2], l: +x[3], c: +x[4] }));
+  }
+  const sigTxt = s => s > 0 ? '<span class="buy">ซื้อ (Buy)</span>' : s < 0 ? '<span class="sell">ขาย (Sell)</span>' : '<span class="wait">รอ ยังไม่มีสัญญาณ</span>';
+  const P = v => f2(v + off);
+  function initChart() {
+    if (!window.LightweightCharts) { $('chart').textContent = 'โหลดไลบรารีกราฟไม่ได้ (ต้องต่ออินเทอร์เน็ต)'; return; }
+    chart = LightweightCharts.createChart($('chart'), { layout: { background: { color: '#171b22' }, textColor: '#c8d0dc' },
+      grid: { vertLines: { color: '#202631' }, horzLines: { color: '#202631' } }, timeScale: { timeVisible: true, secondsVisible: false },
+      localization: { timeFormatter: t => new Date(t * 1000).toLocaleString('th-TH', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }) },
+      autoSize: true });
+    cs = chart.addCandlestickSeries({ upColor: '#21c07a', downColor: '#ef4f5a', wickUpColor: '#21c07a', wickDownColor: '#ef4f5a', borderVisible: false });
+    l20 = chart.addLineSeries({ color: '#e8b931', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+    l50 = chart.addLineSeries({ color: '#4aa8ff', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+  }
+  function draw(R) {
+    if (!cs) return;
+    const tz = -new Date().getTimezoneOffset() * 60;
+    const T = x => x.t + tz;
+    cs.setData(bars.map(x => ({ time: T(x), open: x.o + off, high: x.h + off, low: x.l + off, close: x.c + off })));
+    l20.setData(bars.map((x, i) => ({ time: T(x), value: R.d.e20[i] + off })));
+    l50.setData(bars.map((x, i) => ({ time: T(x), value: R.d.e50[i] + off })));
+    plines.forEach(p => cs.removePriceLine(p)); plines = [];
+    const add = (price, color, title, style = 2) => plines.push(cs.createPriceLine({ price: price + off, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true, title }));
+    R.sup.forEach(v => add(v, '#21c07a', 'รับ')); R.resi.forEach(v => add(v, '#ef4f5a', 'ต้าน'));
+    if (R.lv) { add(R.lv.sl, '#ef4f5a', 'SL', 0); add(R.lv.tp, '#21c07a', 'TP', 0); }
+    // markers for recent signals of all strategies (last 120 bars)
+    const mk = [];
+    for (let i = Math.max(60, bars.length - 120); i < bars.length - 1; i++) {
+      for (const st of A.S) { const s = st.f(bars, R.d, i); if (s) { mk.push({ time: T(bars[i]), position: s > 0 ? 'belowBar' : 'aboveBar', color: s > 0 ? '#21c07a' : '#ef4f5a', shape: s > 0 ? 'arrowUp' : 'arrowDown', text: st.id }); } }
+    }
+    cs.setMarkers(mk);
+  }
+  function render() {
+    if (bars.length < 120) return;
+    const R = A.run(bars, rr);
+    $('px').textContent = P(R.price);
+    $('pxnote').textContent = off ? 'ปรับเป็นราคา MT5 แล้ว (ส่วนต่าง ' + (off > 0 ? '+' : '') + f2(off) + '$)' : 'ราคาทอง (PAXG ใกล้เคียง spot)';
+    $('upd').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
+    // verdict
+    const tfName = { '5m': 'M5', '15m': 'M15', '1h': 'H1' }[tf];
+    $('vSig').innerHTML = R.dir ? sigTxt(R.dir) : '<span class="wait">รอ ยังไม่ควรเข้า</span>';
+    const agree = R.votes.filter(v => v.cur.s === R.dir).map(v => v.name);
+    $('vWhy').textContent = R.dir ? `${agree.length} ทฤษฎีที่ผลย้อนหลังดีให้สัญญาณตรงกัน: ${agree.join(', ')}`
+      : R.conflict ? 'ทฤษฎีให้สัญญาณขัดกัน รอให้ชัดก่อน' : 'ยังไม่มีทฤษฎีที่ผลย้อนหลังดีให้สัญญาณใน 3 แท่งล่าสุด';
+    if (R.lv) {
+      const wr = R.votes.filter(v => v.cur.s === R.dir); const avg = wr.reduce((s, v) => s + v.bt.wr, 0) / wr.length;
+      $('vOrder').innerHTML = `<span>คำสั่ง</span><b>${R.dir > 0 ? 'Buy' : 'Sell'} (Market) ${tfName}</b>
+        <span>ราคาเข้า</span><b>${P(R.price)}</b>
+        <span>SL</span><b class="sell">${P(R.lv.sl)}</b>
+        <span>TP</span><b class="buy">${P(R.lv.tp)}</b>
+        <span>Lot</span><b>0.01</b>
+        <span>ถ้าโดน SL</span><b class="sell">−${f2(R.lv.risk + 0.3)}$</b>
+        <span>ถ้าถึง TP</span><b class="buy">+${f2(R.lv.reward - 0.3)}$</b>
+        <span>ชนะย้อนหลัง</span><b>~${Math.round(avg * 100)}%</b>`;
+      $('vWarn').innerHTML = (R.lv.risk + 0.3 > 5 ? `<div class="warn">ไม้นี้เสี่ยงเกิน 5$ (ประมาณ 20% ของพอร์ต 26$) ตลาดเหวี่ยงแรง ลองใช้กรอบ M5 หรือรอจังหวะ</div>` : '') +
+        (R.trend && R.trend !== R.dir ? `<div class="warn">สวนเทรนด์หลักของกรอบนี้ ระวังเป็นพิเศษ</div>` : '') +
+        `<div class="ctl"><button id="took">✅ ฉันเข้าไม้นี้แล้ว (บันทึกสถิติ)</button></div>`;
+      $('took').onclick = () => { takeTrade(R); $('took').textContent = 'บันทึกแล้ว ✓'; $('took').disabled = true; };
+    } else { $('vOrder').innerHTML = ''; $('vWarn').innerHTML = ''; }
+    $('mkt').innerHTML = `<span>เทรนด์</span><b class="${R.trend > 0 ? 'buy' : R.trend < 0 ? 'sell' : 'wait'}">${R.trend > 0 ? 'ขาขึ้น' : R.trend < 0 ? 'ขาลง' : 'ไซด์เวย์'}</b>
+      <span>RSI(14)</span><b>${R.rsi.toFixed(0)} ${R.rsi > 70 ? '(ซื้อมากเกิน)' : R.rsi < 30 ? '(ขายมากเกิน)' : ''}</b>
+      <span>ความผันผวน (ATR)</span><b>${f2(R.atr)}$ / แท่ง</b>
+      <span>% ชนะขั้นต่ำที่คุ้ม</span><b>${Math.round(R.be * 100)}% (ที่ TP:SL ${rr}:1)</b>`;
+    $('lv').innerHTML = [...R.resi.slice().reverse().map(v => `<span class="sell">ต้าน ${P(v)}</span>`), ...R.sup.map(v => `<span class="buy">รับ ${P(v)}</span>`)].join('') || '<span>ไม่พบ</span>';
+    // cards, best win rate first
+    $('cards').innerHTML = R.res.slice().sort((a, b) => b.bt.wr - a.bt.wr).map(r => {
+      const good = r.bt.n >= 8 && r.bt.wr > R.be;
+      return `<div class="card"><h3>${r.name}</h3><div class="mute">${r.desc}</div>
+        <div class="s">${sigTxt(r.cur.s)}${r.cur.s && r.cur.ago ? ` <span class="mute">(${r.cur.ago} แท่งก่อน)</span>` : ''}</div>
+        ${r.lv ? `<div class="row"><span>เข้า ${P(R.price)}</span><span class="sell">SL ${P(r.lv.sl)}</span><span class="buy">TP ${P(r.lv.tp)}</span></div>` : ''}
+        <div class="row" style="margin-top:8px"><span>ชนะย้อนหลัง <b>${Math.round(r.bt.wr * 100)}%</b> (${r.bt.w}/${r.bt.n} ไม้)</span><span class="${r.bt.net >= 0 ? 'buy' : 'sell'}">${r.bt.net >= 0 ? '+' : ''}${f2(r.bt.net)}$</span></div>
+        <div class="bar"><i style="width:${Math.round(r.bt.wr * 100)}%;background:${good ? 'var(--buy)' : 'var(--sell)'}"></i></div>
+        <div class="mute">${r.bt.n < 8 ? 'ไม้น้อยเกินไป ยังเชื่อไม่ได้' : good ? 'ผลย้อนหลังผ่านเกณฑ์' : 'ผลย้อนหลังไม่คุ้ม ไม่นำมานับ'}</div></div>`;
+    }).join('');
+    draw(R);
+    lastR = R; record(R); resolve(); showStats();
+  }
+
+  /* ----- saved statistics ----- */
+  const TFS = { '5m': 300, '15m': 900, '1h': 3600 }, TFN = { '5m': 'M5', '15m': 'M15', '1h': 'H1' };
+  let lastR = null, LOG = [];
+  try { LOG = JSON.parse(localStorage.getItem('gold_log') || '[]'); } catch (e) { LOG = []; }
+  const save = () => { try { localStorage.setItem('gold_log', JSON.stringify(LOG.slice(-600))); } catch (e) {} };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function record(R) {
+    const i = bars.length - 2, b = bars[i];
+    const add = (strat, name, dir) => {
+      if (LOG.some(x => x.strat === strat && x.tf === tf && (x.bt === b.t || (strat === 'all' && x.st === 'open')))) return;
+      const L = A.levels(dir, b.c, R.d.atr[i], rr);
+      LOG.push({ k: Date.now() + '' + Math.random(), strat, name, tf, bt: b.t, from: b.t + TFS[tf], dir, e: b.c, sl: L.sl, tp: L.tp, st: 'open' });
+    };
+    R.res.forEach(r => { if (r.cur.s && r.cur.ago === 0) add(r.id, r.name, r.cur.s); });
+    if (R.dir) add('all', 'สรุปรวม', R.dir);
+    save();
+  }
+  function takeTrade(R) {
+    const cur = bars[bars.length - 1];
+    if (LOG.some(x => x.strat === 'mine' && x.st === 'open' && x.bt === cur.t)) return;
+    LOG.push({ k: Date.now() + '' + Math.random(), strat: 'mine', name: 'ไม้ของฉัน', tf, bt: cur.t, from: cur.t + TFS[tf], dir: R.dir, e: R.price, sl: R.lv.sl, tp: R.lv.tp, st: 'open' });
+    save(); showStats();
+  }
+  function resolve() {
+    const now = Date.now() / 1000, p = bars[bars.length - 1].c;
+    LOG.forEach(x => {
+      if (x.st !== 'open') return;
+      for (const b of bars) {
+        if (b.t < x.from) continue;
+        const hs = x.dir > 0 ? b.l <= x.sl : b.h >= x.sl, ht = x.dir > 0 ? b.h >= x.tp : b.l <= x.tp;
+        if (hs) { x.st = 'loss'; x.pnl = -Math.abs(x.e - x.sl) - 0.3; x.ct = b.t; break; }
+        if (ht) { x.st = 'win'; x.pnl = Math.abs(x.tp - x.e) - 0.3; x.ct = b.t; break; }
+      }
+      if (x.st === 'open' && now - x.from > 86400) { x.pnl = (p - x.e) * x.dir - 0.3; x.st = x.pnl > 0 ? 'win' : 'loss'; x.ct = now; }
+    });
+    save();
+  }
+  function showStats() {
+    const order = ['mine', 'all', ...A.S.map(s => s.id)], g = {};
+    LOG.forEach(x => { const o = g[x.strat] || (g[x.strat] = { name: x.name, w: 0, l: 0, open: 0, net: 0 });
+      if (x.st === 'open') o.open++; else { x.st === 'win' ? o.w++ : o.l++; o.net += x.pnl || 0; } });
+    const names = { mine: 'ไม้ของฉัน', all: 'สรุปรวม' }; A.S.forEach(s => names[s.id] = s.name);
+    $('stats').innerHTML = order.map(id => { const o = g[id] || { w: 0, l: 0, open: 0, net: 0 }, n = o.w + o.l, wr = n ? o.w / n : 0;
+      return `<div class="card"><h3>${names[id]}</h3>
+        <div class="s">${n ? Math.round(wr * 100) + '%' : '—'} <span class="mute" style="font-size:14px">ชนะ ${o.w} / แพ้ ${o.l}${o.open ? ` · รอผล ${o.open}` : ''}</span></div>
+        <div class="bar"><i style="width:${Math.round(wr * 100)}%"></i></div>
+        <div class="row"><span>กำไรสุทธิ (0.01 lot)</span><span class="${o.net >= 0 ? 'buy' : 'sell'}">${o.net >= 0 ? '+' : ''}${f2(o.net)}$</span></div></div>`; }).join('');
+    const rows = LOG.slice(-25).reverse();
+    $('log').innerHTML = '<tr><th>เวลา</th><th>ทฤษฎี</th><th>TF</th><th>ทิศ</th><th>เข้า</th><th>SL</th><th>TP</th><th>ผล</th><th>$</th></tr>' +
+      (rows.length ? rows.map(x => `<tr><td>${new Date(x.bt * 1000).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+        <td>${esc(x.name)}</td><td>${TFN[x.tf] || ''}</td><td class="${x.dir > 0 ? 'buy' : 'sell'}">${x.dir > 0 ? 'Buy' : 'Sell'}</td>
+        <td>${P(x.e)}</td><td>${P(x.sl)}</td><td>${P(x.tp)}</td>
+        <td>${x.st === 'open' ? (x.strat === 'mine' ? `<button class="sm" data-k="${esc(x.k)}" data-r="win">ชนะ</button> <button class="sm" data-k="${esc(x.k)}" data-r="loss">แพ้</button>` : '<span class="wait">รอผล</span>') : x.st === 'win' ? '<span class="buy">ชนะ</span>' : '<span class="sell">แพ้</span>'}</td>
+        <td>${x.pnl != null ? f2(x.pnl) : ''}</td></tr>`).join('') : '<tr><td colspan="9" class="mute">ยังไม่มีสัญญาณที่บันทึก เปิดเว็บทิ้งไว้แล้วจะเริ่มเก็บเอง</td></tr>');
+  }
+  $('log').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const x = LOG.find(y => y.k === b.dataset.k); if (!x || !bars.length) return;
+    x.st = b.dataset.r; x.pnl = x.st === 'win' ? Math.abs(x.tp - x.e) - 0.3 : -Math.abs(x.e - x.sl) - 0.3; x.ct = Date.now() / 1000; save(); showStats(); };
+  let resetArm = 0;
+  $('reset').onclick = () => { if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('resetNote').textContent = 'กดอีกครั้งภายใน 4 วินาทีเพื่อยืนยันการล้าง'; return; }
+    LOG = []; save(); showStats(); $('resetNote').textContent = 'ล้างแล้ว'; resetArm = 0; };
+
+  /* ----- ask buttons ----- */
+  let lastQ = 'วิเคราะห์กราฟ';
+  function answerChart(R) {
+    const t = R.trend > 0 ? 'ขาขึ้น' : R.trend < 0 ? 'ขาลง' : 'ไซด์เวย์ (ยังไม่มีทิศชัด)';
+    const c = R.d.c.length - 2, e20 = R.d.e20[c], e50 = R.d.e50[c], e200 = R.d.e200[c];
+    const ds = R.sup[0] != null ? R.price - R.sup[0] : null, dr = R.resi[0] != null ? R.resi[0] - R.price : null;
+    const sig = R.res.filter(r => r.cur.s);
+    const best = R.res.filter(r => r.bt.n >= 8).sort((a, b) => b.bt.wr - a.bt.wr)[0];
+    return `<p><b>กราฟ ${TFN[tf]} ตอนนี้: ${t}</b></p>
+      <p>• ราคา ${P(R.price)} อยู่${R.price > e20 ? 'เหนือ' : 'ใต้'} EMA20 (${P(e20)}) และ${R.price > e50 ? 'เหนือ' : 'ใต้'} EMA50 (${P(e50)}) · ภาพใหญ่ (EMA200 ${P(e200)}) เป็น${R.price > e200 ? 'ขาขึ้น' : 'ขาลง'}</p>
+      <p>• RSI ${R.rsi.toFixed(0)}: ${R.rsi > 70 ? 'ซื้อมากเกินไป ระวังย่อลง ไม่ควรไล่ซื้อ' : R.rsi < 30 ? 'ขายมากเกินไป ระวังเด้งขึ้น ไม่ควรไล่ขาย' : R.rsi > 55 ? 'แรงซื้อนำ' : R.rsi < 45 ? 'แรงขายนำ' : 'กลางๆ ยังไม่มีฝั่งไหนชนะ'}</p>
+      <p>• ความผันผวน (ATR) ${f2(R.atr)}$ ต่อแท่ง ${R.atr * 1.2 + 0.3 > 5 ? '→ เหวี่ยงแรง SL จะกว้าง เสี่ยงเกิน 5$' : '→ ปกติ'}</p>
+      <p>• แนวรับใกล้สุด ${R.sup[0] != null ? `${P(R.sup[0])} (ห่าง ${f2(ds)}$)` : 'ไม่พบ'} · แนวต้านใกล้สุด ${R.resi[0] != null ? `${P(R.resi[0])} (ห่าง ${f2(dr)}$)` : 'ไม่พบ'}</p>
+      <p>• สัญญาณตอนนี้: ${sig.length ? sig.map(r => `${r.name} = ${r.cur.s > 0 ? 'ซื้อ' : 'ขาย'}`).join(', ') : 'ยังไม่มีทฤษฎีไหนให้สัญญาณ'}</p>
+      ${best ? `<p>• ทฤษฎีที่สถิติย้อนหลังดีสุดในกรอบนี้: <b>${best.name}</b> ชนะ ${Math.round(best.bt.wr * 100)}% (${best.bt.n} ไม้)</p>` : ''}`;
+  }
+  function answerEntry(R) {
+    if (R.lv) return `<p><b>มีจุดเข้าตอนนี้: ${R.dir > 0 ? 'Buy' : 'Sell'}</b></p><ol>
+      <li>เปิด MT5 กด New Order เลือก XAUUSD</li><li>Volume <b>0.01</b> · ชนิด <b>Market Execution</b></li>
+      <li>Stop Loss <b class="sell">${P(R.lv.sl)}</b> · Take Profit <b class="buy">${P(R.lv.tp)}</b></li>
+      <li>กด <b>${R.dir > 0 ? 'Buy by Market' : 'Sell by Market'}</b> ที่ราคาประมาณ ${P(R.price)}</li></ol>
+      <p>ถ้าโดน SL เสียประมาณ ${f2(R.lv.risk + 0.3)}$ · ถึง TP ได้ประมาณ ${f2(R.lv.reward - 0.3)}$ · ถ้าราคาใน MT5 ห่างจากนี้เกิน 1$ ให้กด "วิเคราะห์อีกที" ก่อน</p>`;
+    const r = Math.max(R.atr * 1.2, 1.5);
+    const buy = R.trend >= 0 && R.sup[0] != null, sell = R.trend <= 0 && R.resi[0] != null;
+    let s = `<p><b>ยังไม่มีจุดเข้าแบบ Market ตอนนี้ ไม่ควรไล่ราคา</b></p>`;
+    if (buy || sell) {
+      const d = buy ? 1 : -1, lvl = buy ? R.sup[0] : R.resi[0], e = lvl + d * 0.3, sl = lvl - d * Math.max(R.atr * 0.8, 1.5), risk = Math.abs(e - sl);
+      s += `<p>ตั้งรอได้แบบนี้ (ตามเทรนด์${R.trend > 0 ? 'ขาขึ้น' : R.trend < 0 ? 'ขาลง' : 'ไซด์เวย์'}):</p><ol>
+        <li>New Order → XAUUSD → ชนิด <b>Pending Order</b> → <b>${buy ? 'Buy Limit' : 'Sell Limit'}</b></li>
+        <li>ราคา <b>${P(e)}</b> (${buy ? 'แนวรับ' : 'แนวต้าน'} ${P(lvl)}) · Volume <b>0.01</b></li>
+        <li>SL <b class="sell">${P(sl)}</b> · TP <b class="buy">${P(e + d * risk * rr)}</b></li></ol>
+        <p>ถ้าโดน SL เสียประมาณ ${f2(risk + 0.3)}$ ${risk + 0.3 > 5 ? '<b class="sell">(เกิน 5$ ไม่แนะนำ)</b>' : ''} · ถ้าราคาวิ่งหนีไปไกลโดยไม่แตะ ให้ลบออเดอร์แล้วกดวิเคราะห์อีกที</p>`;
+    } else s += `<p>ราคาอยู่กลางทาง ไม่มีแนวรับ/แนวต้านใกล้ที่ตรงกับเทรนด์ รอ 1–2 แท่งแล้วกด "วิเคราะห์อีกที"</p>`;
+    return s;
+  }
+  function answerHold(R) {
+    const open = LOG.filter(x => x.strat === 'mine' && x.st === 'open');
+    if (!open.length) return '<p>ยังไม่มีไม้ที่บันทึกว่าถืออยู่ (กด "✅ ฉันเข้าไม้นี้แล้ว" ตอนเข้าไม้) · หลักง่ายๆ: ปล่อยให้ถึง SL หรือ TP ที่ตั้งไว้ ไม่ขยับ SL หนี</p>';
+    return open.map(x => { const pnl = (R.price - x.e) * x.dir, against = R.dir && R.dir !== x.dir;
+      return `<p><b>${x.dir > 0 ? 'Buy' : 'Sell'} ที่ ${P(x.e)}</b> ตอนนี้ ${pnl >= 0 ? '<span class="buy">กำไร' : '<span class="sell">ขาดทุน'} ~${f2(Math.abs(pnl))}$</span> (SL ${P(x.sl)} / TP ${P(x.tp)})<br>` +
+        (against ? '⚠️ สัญญาณรวมตอนนี้กลับทิศแล้ว ถ้ากำไรอยู่ ปิดเก็บได้เลย ถ้าขาดทุนน้อยกว่าครึ่งของ SL จะปิดก่อนก็ได้'
+          : pnl > Math.abs(x.tp - x.e) * 0.6 ? 'ใกล้ TP แล้ว เลื่อน SL มาที่จุดเข้า (กันทุน) แล้วปล่อยวิ่งต่อ'
+          : 'ยังไม่มีสัญญาณกลับทิศ ถือต่อตามแผน อย่าขยับ SL หนี') + '</p>'; }).join('');
+  }
+  function reply(q) {
+    const t = q.toLowerCase();
+    if (/ปิด|ถือ|hold|close/.test(t)) return answerHold(lastR);
+    if (/เข้า|จุด|ซื้อ|ขาย|buy|sell|entry|ออเดอร์/.test(t)) return answerEntry(lastR);
+    if (/กราฟ|วิเคราะห์|เทรนด์|trend|แนว/.test(t)) return answerChart(lastR);
+    return answerChart(lastR) + answerEntry(lastR);
+  }
+  function addMsg(who, html) { const d = document.createElement('div'); d.className = 'm ' + who; d.innerHTML = html; $('msgs').appendChild(d); $('msgs').scrollTop = 1e9; return d; }
+  async function ask(q) {
+    q = q.trim(); if (!q) return;
+    addMsg('me', esc(q)); $('askq').value = '';
+    if (/อีก|ใหม่|again|เปลี่ยน/.test(q) && !/เข้า|ปิด/.test(q)) { const w = addMsg('ai', '<span class="mute">กำลังดึงราคาใหม่…</span>'); await tick(true); w.remove(); q = lastQ; }
+    if (!lastR) { addMsg('ai', '<span class="mute">รอโหลดราคาสักครู่ แล้วถามใหม่</span>'); return; }
+    lastQ = q;
+    const time = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+    addMsg('ai', `<div class="mute">${time} · ${TFN[tf]} · ราคา ${P(lastR.price)}</div>` + reply(q));
+  }
+  document.querySelectorAll('.ask').forEach(b => b.onclick = () => ask(b.dataset.q));
+  $('askf').onsubmit = e => { e.preventDefault(); ask($('askq').value); };
+  addMsg('ai', 'ถามได้เลยครับ เช่น "เข้าจุดไหนดี" หรือกดปุ่มด้านล่าง');
+  $('copy').onclick = async () => {
+    if (!lastR) return; const R = lastR;
+    const txt = `ทอง XAUUSD กรอบ ${TFN[tf]} ราคา ${P(R.price)} | เทรนด์ ${R.trend > 0 ? 'ขาขึ้น' : R.trend < 0 ? 'ขาลง' : 'ไซด์เวย์'} | RSI ${R.rsi.toFixed(0)} | ATR ${f2(R.atr)}\n` +
+      `แนวรับ ${R.sup.map(P).join(', ') || '-'} | แนวต้าน ${R.resi.map(P).join(', ') || '-'}\n` +
+      R.res.map(r => `${r.name}: ${r.cur.s > 0 ? 'ซื้อ' : r.cur.s < 0 ? 'ขาย' : 'รอ'} (ชนะย้อนหลัง ${Math.round(r.bt.wr * 100)}% จาก ${r.bt.n} ไม้)`).join('\n') +
+      `\nสรุปเว็บ: ${R.dir > 0 ? `Buy SL ${P(R.lv.sl)} TP ${P(R.lv.tp)}` : R.dir < 0 ? `Sell SL ${P(R.lv.sl)} TP ${P(R.lv.tp)}` : 'รอ'}\nช่วยวิเคราะห์และแนะนำจุดเข้าให้หน่อย (0.01 lot พอร์ต 26$)`;
+    try { await navigator.clipboard.writeText(txt); $('copy').textContent = '📋 คัดลอกแล้ว ไปวางในหน้าแชทได้เลย'; }
+    catch (e) { addMsg('ai', '<div class="mute">คัดลอกข้อความด้านล่างไปวางในแชท</div><textarea style="width:100%;height:160px;font-size:14px" readonly>' + esc(txt) + '</textarea>'); }
+    setTimeout(() => $('copy').textContent = '📋 คัดลอกข้อมูลไปถาม Claude', 3000);
+  };
+  showStats();
+  async function tick(full) {
+    try {
+      if (full || !bars.length) await load();
+      else { const k = await get(`/api/v3/klines?symbol=PAXGUSDT&interval=${tf}&limit=3`);
+        k.forEach(x => { const b = { t: x[0] / 1000, o: +x[1], h: +x[2], l: +x[3], c: +x[4] }; const i = bars.findIndex(y => y.t === b.t);
+          if (i >= 0) bars[i] = b; else { bars.push(b); bars.shift(); } }); }
+      $('err').textContent = ''; render();
+    } catch (e) { $('err').textContent = e.message + ' จะลองใหม่อัตโนมัติ'; }
+  }
+  document.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('[data-tf]').forEach(x => x.classList.toggle('on', x === b)); tf = b.dataset.tf; tick(true);
+  });
+  $('rr').onchange = () => { rr = +$('rr').value; try { localStorage.setItem('gold_rr', rr); } catch (e) {} render(); };
+  $('mt5').onchange = () => { const v = parseFloat($('mt5').value); if (!bars.length) return;
+    off = isFinite(v) && v > 0 ? v - bars[bars.length - 1].c : 0; try { localStorage.setItem('gold_mt5_off', off); } catch (e) {}
+    $('offnote').textContent = off ? `ส่วนต่างกับ MT5 = ${off > 0 ? '+' : ''}${f2(off)}$ ทุกตัวเลขปรับแล้ว (ล้างช่องเพื่อยกเลิก)` : 'ใส่ราคาใน MT5 เพื่อให้เว็บปรับทุกจุดเข้า/SL/TP ให้ตรงกับโบรกของคุณ (ไม่ใส่ก็ได้)'; render(); };
+  initChart(); tick(true); setInterval(() => tick(false), 15000);
+  // TradingView live XAUUSD widget
+  const s = document.createElement('script'); s.src = 'https://s3.tradingview.com/tv.js';
+  s.onload = () => { try { new TradingView.widget({ container_id: 'tv', autosize: true, symbol: 'OANDA:XAUUSD', interval: '5', allow_symbol_change: true, timezone: 'Asia/Bangkok', theme: 'dark', locale: 'th_TH', studies: ['RSI@tv-basicstudies', 'MAExp@tv-basicstudies'], hide_side_toolbar: false }); } catch (e) {} };
+  s.onerror = () => { $('tv').textContent = 'โหลด TradingView ไม่ได้'; };
+  document.body.appendChild(s);
+}
+</script>
+</body>
+</html>
