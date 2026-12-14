@@ -134,7 +134,7 @@ th{color:var(--mute);font-weight:600}
 
 </section>
 <footer>
-ข้อมูลราคาจาก Binance (PAXG/USDT ซึ่งอิงทองคำจริง) อาจต่างจาก MT5 ราว 0–15$ จึงควรใส่ราคา MT5 ด้านบน.
+แท่งเทียนจาก Binance (PAXG/USDT) แล้วปรับระดับให้ตรงราคาทอง spot XAUUSD อัตโนมัติทุก 1 นาที (gold-api.com / Swissquote) ราคาโบรกแต่ละเจ้าอาจต่างกันเล็กน้อย ใส่ราคา MT5 ได้ถ้าอยากให้ตรงเป๊ะ.
 % ชนะเป็นสถิติย้อนหลังเท่านั้น ไม่ได้รับประกันไม้ถัดไป ใช้ 0.01 lot: ราคาขยับ 1$ = กำไร/ขาดทุน 1$.
 พอร์ตเล็ก ควรหยุดเมื่อแพ้ 2 ไม้ติด หรือขาดทุนรวม 5$ ในวันนั้น
 </footer>
@@ -256,8 +256,16 @@ const A = (() => {
     const sw = swingsUpTo(b, last);
     const sup = [...new Set(sw.lo.filter(x => x < price).map(x => Math.round(x * 10) / 10))].sort((a, c) => c - a).slice(0, 3);
     const resi = [...new Set(sw.hi.filter(x => x > price).map(x => Math.round(x * 10) / 10))].sort((a, c) => a - c).slice(0, 3);
-    return { d, res, dir, score, votes, conflict, trend, price, atr: atrv, rsi: d.rsi[last], sup, resi,
-      lv: dir ? levels(dir, price, atrv, rr) : null, be };
+    // don't chase: Sell when RSI<35 / Buy when RSI>65 becomes a Limit order back at resistance/support
+    let lv = null;
+    if (dir) {
+      const r = d.rsi[last], chase = (dir < 0 && r < 35) || (dir > 0 && r > 65);
+      let entry = price;
+      if (chase) { const lvl = dir < 0 ? resi[0] : sup[0];
+        entry = lvl != null && Math.abs(lvl - price) < atrv * 4 ? lvl - dir * 0.3 : price - dir * atrv * 0.8; }
+      lv = { ...levels(dir, entry, atrv, rr), entry, limit: chase };
+    }
+    return { d, res, dir, score, votes, conflict, trend, price, atr: atrv, rsi: d.rsi[last], sup, resi, lv, be };
   }
   return { run, S, ema, levels };
 })();
@@ -267,8 +275,10 @@ const A = (() => {
   const $ = id => document.getElementById(id);
   const f2 = v => v.toFixed(2);
   let tf = '5m', bars = [], chart, cs, l20, l50, plines = [];
-  let rr = 1.5, off = 0;
-  try { const m = localStorage.getItem('gold_mt5_off'); if (m) off = +m; rr = +(localStorage.getItem('gold_rr') || 1.5); $('rr').value = String(rr); } catch (e) {}
+  let rr = 1.5, off = 0, manOff = null, autoOff = null, spotAt = null;
+  const known = () => manOff != null || autoOff != null;
+  const setOff = () => { off = manOff != null ? manOff : autoOff != null ? autoOff : 0; };
+  try { rr = +(localStorage.getItem('gold_rr') || 1.5); $('rr').value = String(rr); } catch (e) {}
   const HOSTS = ['https://api.binance.com', 'https://data-api.binance.vision'];
   async function get(path) {
     let last;
@@ -313,7 +323,7 @@ const A = (() => {
     if (bars.length < 120) return;
     const R = A.run(bars, rr);
     $('px').textContent = P(R.price);
-    $('pxnote').textContent = off ? 'ปรับเป็นราคา MT5 แล้ว (ส่วนต่าง ' + (off > 0 ? '+' : '') + f2(off) + '$)' : 'ราคาทอง (PAXG ใกล้เคียง spot)';
+    $('pxnote').textContent = manOff != null ? 'ปรับตามราคา MT5 ที่คุณใส่แล้ว' : autoOff != null ? 'ราคาทอง spot (XAUUSD) ปรับอัตโนมัติ ' + spotAt : '⚠️ ยังไม่ได้ราคา spot ใส่ราคา MT5 ด้านบน';
     $('upd').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
     // verdict
     const tfName = { '5m': 'M5', '15m': 'M15', '1h': 'H1' }[tf];
@@ -321,17 +331,18 @@ const A = (() => {
     const agree = R.votes.filter(v => v.cur.s === R.dir).map(v => v.name);
     $('vWhy').textContent = R.dir ? `${agree.length} ทฤษฎีที่ผลย้อนหลังดีให้สัญญาณตรงกัน: ${agree.join(', ')}`
       : R.conflict ? 'ทฤษฎีให้สัญญาณขัดกัน รอให้ชัดก่อน' : 'ยังไม่มีทฤษฎีที่ผลย้อนหลังดีให้สัญญาณใน 3 แท่งล่าสุด';
-    if (R.lv) {
+    if (R.lv && !known()) { $('vOrder').innerHTML = ''; $('vWarn').innerHTML = '<div class="warn">ยังเทียบราคากับ MT5 ไม่ได้ จึงยังไม่แสดงราคาเข้า/SL/TP ใส่ "ราคาใน MT5 ตอนนี้" ด้านบนก่อนครับ</div>'; }
+    else if (R.lv) {
       const wr = R.votes.filter(v => v.cur.s === R.dir); const avg = wr.reduce((s, v) => s + v.bt.wr, 0) / wr.length;
-      $('vOrder').innerHTML = `<span>คำสั่ง</span><b>${R.dir > 0 ? 'Buy' : 'Sell'} (Market) ${tfName}</b>
-        <span>ราคาเข้า</span><b>${P(R.price)}</b>
+      $('vOrder').innerHTML = `<span>คำสั่ง</span><b>${R.lv.limit ? (R.dir > 0 ? 'Buy Limit (ตั้งรอ)' : 'Sell Limit (ตั้งรอ)') : (R.dir > 0 ? 'Buy' : 'Sell') + ' (Market)'} ${tfName}</b>
+        <span>ราคาเข้า</span><b>${P(R.lv.entry)}</b>
         <span>SL</span><b class="sell">${P(R.lv.sl)}</b>
         <span>TP</span><b class="buy">${P(R.lv.tp)}</b>
         <span>Lot</span><b>0.01</b>
         <span>ถ้าโดน SL</span><b class="sell">−${f2(R.lv.risk + 0.3)}$</b>
         <span>ถ้าถึง TP</span><b class="buy">+${f2(R.lv.reward - 0.3)}$</b>
         <span>ชนะย้อนหลัง</span><b>~${Math.round(avg * 100)}%</b>`;
-      $('vWarn').innerHTML = (R.lv.risk + 0.3 > 5 ? `<div class="warn">ไม้นี้เสี่ยงเกิน 5$ (ประมาณ 20% ของพอร์ต 26$) ตลาดเหวี่ยงแรง ลองใช้กรอบ M5 หรือรอจังหวะ</div>` : '') +
+      $('vWarn').innerHTML = (R.lv.limit ? `<div class="warn">RSI ${R.rsi.toFixed(0)} ${R.dir < 0 ? 'ขายมากเกินแล้ว ห้ามไล่ Sell' : 'ซื้อมากเกินแล้ว ห้ามไล่ Buy'} → ตั้ง ${R.dir < 0 ? 'Sell Limit รอราคาเด้งขึ้นไปแนวต้าน' : 'Buy Limit รอราคาย่อลงแนวรับ'} ถ้าไม่ถึงภายใน 1 ชม. ให้ลบออเดอร์</div>` : '') + (R.lv.risk + 0.3 > 5 ? `<div class="warn">ไม้นี้เสี่ยงเกิน 5$ (ประมาณ 20% ของพอร์ต 26$) ตลาดเหวี่ยงแรง ลองใช้กรอบ M5 หรือรอจังหวะ</div>` : '') +
         (R.trend && R.trend !== R.dir ? `<div class="warn">สวนเทรนด์หลักของกรอบนี้ ระวังเป็นพิเศษ</div>` : '') +
         `<div class="ctl"><button id="took">✅ ฉันเข้าไม้นี้แล้ว (บันทึกสถิติ)</button></div>`;
       $('took').onclick = () => { takeTrade(R); $('took').textContent = 'บันทึกแล้ว ✓'; $('took').disabled = true; };
@@ -375,7 +386,7 @@ const A = (() => {
   function takeTrade(R) {
     const cur = bars[bars.length - 1];
     if (LOG.some(x => x.strat === 'mine' && x.st === 'open' && x.bt === cur.t)) return;
-    LOG.push({ k: Date.now() + '' + Math.random(), strat: 'mine', name: 'ไม้ของฉัน', tf, bt: cur.t, from: cur.t + TFS[tf], dir: R.dir, e: R.price, sl: R.lv.sl, tp: R.lv.tp, st: 'open' });
+    LOG.push({ k: Date.now() + '' + Math.random(), strat: 'mine', name: 'ไม้ของฉัน', tf, bt: cur.t, from: cur.t + TFS[tf], dir: R.dir, e: R.lv.entry, sl: R.lv.sl, tp: R.lv.tp, st: 'open' });
     save(); showStats();
   }
   function resolve() {
@@ -433,6 +444,12 @@ const A = (() => {
       ${best ? `<p>• ทฤษฎีที่สถิติย้อนหลังดีสุดในกรอบนี้: <b>${best.name}</b> ชนะ ${Math.round(best.bt.wr * 100)}% (${best.bt.n} ไม้)</p>` : ''}`;
   }
   function answerEntry(R) {
+    if (R.lv && !known()) return '<p><b>ยังเทียบราคากับ MT5 ไม่ได้</b> ใส่ "ราคาใน MT5 ตอนนี้" ด้านบนก่อน แล้วถามใหม่ครับ (กันจุดเข้าผิดระดับ)</p>';
+    if (R.lv && R.lv.limit) return `<p><b>สัญญาณ ${R.dir > 0 ? 'Buy' : 'Sell'} แต่ RSI ${R.rsi.toFixed(0)} ${R.dir < 0 ? 'ต่ำมาก ห้ามไล่ Sell ตอนนี้' : 'สูงมาก ห้ามไล่ Buy ตอนนี้'}</b> ตั้งรอแทน:</p><ol>
+      <li>New Order → XAUUSD → ชนิด <b>Pending Order</b> → <b>${R.dir > 0 ? 'Buy Limit' : 'Sell Limit'}</b></li>
+      <li>ราคา <b>${P(R.lv.entry)}</b> · Volume <b>0.01</b></li>
+      <li>SL <b class="sell">${P(R.lv.sl)}</b> · TP <b class="buy">${P(R.lv.tp)}</b></li></ol>
+      <p>ถ้าโดน SL เสียประมาณ ${f2(R.lv.risk + 0.3)}$ · ถึง TP ได้ประมาณ ${f2(R.lv.reward - 0.3)}$ · ถ้าไม่ถึงราคาภายใน 1 ชม. ให้ลบออเดอร์</p>`;
     if (R.lv) return `<p><b>มีจุดเข้าตอนนี้: ${R.dir > 0 ? 'Buy' : 'Sell'}</b></p><ol>
       <li>เปิด MT5 กด New Order เลือก XAUUSD</li><li>Volume <b>0.01</b> · ชนิด <b>Market Execution</b></li>
       <li>Stop Loss <b class="sell">${P(R.lv.sl)}</b> · Take Profit <b class="buy">${P(R.lv.tp)}</b></li>
@@ -440,6 +457,7 @@ const A = (() => {
       <p>ถ้าโดน SL เสียประมาณ ${f2(R.lv.risk + 0.3)}$ · ถึง TP ได้ประมาณ ${f2(R.lv.reward - 0.3)}$ · ถ้าราคาใน MT5 ห่างจากนี้เกิน 1$ ให้กด "วิเคราะห์อีกที" ก่อน</p>`;
     const r = Math.max(R.atr * 1.2, 1.5);
     const buy = R.trend >= 0 && R.sup[0] != null, sell = R.trend <= 0 && R.resi[0] != null;
+    if (!known()) return '<p><b>ยังไม่มีจุดเข้าตอนนี้</b> และยังเทียบราคากับ MT5 ไม่ได้ ใส่ "ราคาใน MT5 ตอนนี้" ด้านบนก่อนครับ</p>';
     let s = `<p><b>ยังไม่มีจุดเข้าแบบ Market ตอนนี้ ไม่ควรไล่ราคา</b></p>`;
     if (buy || sell) {
       const d = buy ? 1 : -1, lvl = buy ? R.sup[0] : R.resi[0], e = lvl + d * 0.3, sl = lvl - d * Math.max(R.atr * 0.8, 1.5), risk = Math.abs(e - sl);
@@ -505,9 +523,25 @@ const A = (() => {
   });
   $('rr').onchange = () => { rr = +$('rr').value; try { localStorage.setItem('gold_rr', rr); } catch (e) {} render(); };
   $('mt5').onchange = () => { const v = parseFloat($('mt5').value); if (!bars.length) return;
-    off = isFinite(v) && v > 0 ? v - bars[bars.length - 1].c : 0; try { localStorage.setItem('gold_mt5_off', off); } catch (e) {}
-    $('offnote').textContent = off ? `ส่วนต่างกับ MT5 = ${off > 0 ? '+' : ''}${f2(off)}$ ทุกตัวเลขปรับแล้ว (ล้างช่องเพื่อยกเลิก)` : 'ใส่ราคาใน MT5 เพื่อให้เว็บปรับทุกจุดเข้า/SL/TP ให้ตรงกับโบรกของคุณ (ไม่ใส่ก็ได้)'; render(); };
-  initChart(); tick(true); setInterval(() => tick(false), 15000);
+    manOff = isFinite(v) && v > 0 ? v - bars[bars.length - 1].c : null; setOff();
+    $('offnote').textContent = manOff != null ? `ส่วนต่างกับ MT5 = ${off > 0 ? '+' : ''}${f2(off)}$ ทุกตัวเลขปรับแล้ว (ล้างช่องเพื่อยกเลิก)` : 'ใส่ราคาใน MT5 เพื่อให้เว็บปรับทุกจุดเข้า/SL/TP ให้ตรงกับโบรกของคุณ (ไม่ใส่ก็ได้)'; render(); };
+  // real XAUUSD spot price to correct the PAXG candles (PAXG can differ 5-25$)
+  async function spot() {
+    const src = [
+      async () => +(await (await fetch('https://api.gold-api.com/price/XAU')).json()).price,
+      async () => { const j = await (await fetch('https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD')).json();
+        const q = j[0].spreadProfilePrices[0]; return (+q.bid + +q.ask) / 2; },
+    ];
+    for (const f of src) { try { const v = await f(); if (v > 500 && v < 20000) return v; } catch (e) {} }
+    return null;
+  }
+  async function calib() {
+    if (!bars.length) return;
+    const v = await spot();
+    if (v) { autoOff = v - bars[bars.length - 1].c; spotAt = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }); }
+    setOff(); render();
+  }
+  initChart(); tick(true).then(calib); setInterval(() => tick(false), 15000); setInterval(calib, 60000);
   // TradingView live XAUUSD widget
   const s = document.createElement('script'); s.src = 'https://s3.tradingview.com/tv.js';
   s.onload = () => { try { new TradingView.widget({ container_id: 'tv', autosize: true, symbol: 'OANDA:XAUUSD', interval: '5', allow_symbol_change: true, timezone: 'Asia/Bangkok', theme: 'dark', locale: 'th_TH', studies: ['RSI@tv-basicstudies', 'MAExp@tv-basicstudies'], hide_side_toolbar: false }); } catch (e) {} };
